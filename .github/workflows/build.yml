@@ -1,0 +1,28 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find project
+        run: |
+          for z in *.zip; do [ -f "$z" ] && unzip -o "$z"; done || true
+          DIR=$(dirname "$(find . -name build.gradle -not -path './.git/*' | head -n1)")
+          echo "Project dir: $DIR"
+          echo "PROJECT_DIR=$DIR" >> $GITHUB_ENV
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 8
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 6.8.3
+      - name: Build
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          for i in 1 2 3 4; do gradle build && exit 0; echo "retry $i"; sleep 90; done; exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: toolscreen-mobile
+          path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
